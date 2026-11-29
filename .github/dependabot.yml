@@ -1,20 +1,79 @@
+# Dependabot configuration
+# https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference
 version: 2
+
 updates:
+  # ---------------------------------------------------------------- Maven
   - package-ecosystem: maven
-    directory: "/authorization-server"
+    directories:
+      - "/authorization-server"
+      - "/resource-server"
     schedule:
       interval: daily
-      time: '05:00'
+      time: "05:00"
       timezone: Asia/Jakarta
     open-pull-requests-limit: 10
-  - package-ecosystem: maven
-    directory: "/resource-server"
-    schedule:
-      interval: daily
-      time: '05:00'
-      timezone: Asia/Jakarta
-    open-pull-requests-limit: 10
-  - package-ecosystem: "github-actions"
+    target-branch: master
+    labels:
+      - dependencies
+      - java
+    assignees:
+      - hendisantika
+    commit-message:
+      # Produces e.g. "chore(deps): bump ..." / "chore(deps-dev): bump ..."
+      prefix: "chore"
+      include: scope
+    rebase-strategy: auto
+    groups:
+      # Spring Boot parent, starters and plugin move together
+      spring-boot:
+        patterns:
+          - "org.springframework.boot:*"
+      spring:
+        patterns:
+          - "org.springframework*"
+        exclude-patterns:
+          - "org.springframework.boot:*"
+      database:
+        patterns:
+          - "com.mysql:*"
+          - "com.h2database:*"
+      webjars:
+        patterns:
+          - "org.webjars*"
+      maven-plugins:
+        patterns:
+          - "org.apache.maven.plugins:*"
+      # Everything else: batch minor & patch updates in a single PR
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # Bootstrap major upgrades require template rewrites
+      - dependency-name: "org.webjars:bootstrap"
+        update-types: [ "version-update:semver-major" ]
+
+  # ------------------------------------------------------- GitHub Actions
+  - package-ecosystem: github-actions
     directory: "/"
     schedule:
-      interval: "daily"
+      interval: weekly
+      day: monday
+      time: "05:00"
+      timezone: Asia/Jakarta
+    open-pull-requests-limit: 5
+    target-branch: master
+    labels:
+      - dependencies
+      - github_actions
+    assignees:
+      - hendisantika
+    commit-message:
+      # Produces e.g. "ci(deps): bump ..."
+      prefix: "ci"
+      include: scope
+    groups:
+      github-actions:
+        patterns:
+          - "*"
