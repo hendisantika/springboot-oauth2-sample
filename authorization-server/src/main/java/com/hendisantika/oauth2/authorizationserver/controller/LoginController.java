@@ -1,28 +1,12 @@
 package com.hendisantika.oauth2.authorizationserver.controller;
 
-import org.springframework.beans.factory.annotation.Autowired;
+import com.hendisantika.oauth2.authorizationserver.service.ClientAdminService;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.oauth2.provider.approval.Approval;
-import org.springframework.security.oauth2.provider.approval.ApprovalStore;
-import org.springframework.security.oauth2.provider.client.JdbcClientDetailsService;
-import org.springframework.security.oauth2.provider.token.TokenStore;
-import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.servlet.ModelAndView;
-
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-import java.security.Principal;
-import java.util.Collection;
-import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
-
-import static java.util.Arrays.asList;
+import org.springframework.web.bind.annotation.RequestParam;
 
 /**
  * Created by IntelliJ IDEA.
@@ -35,29 +19,22 @@ import static java.util.Arrays.asList;
  */
 @Controller
 public class LoginController {
-    @Autowired
-    private JdbcClientDetailsService clientDetailsService;
 
-    @Autowired
-    private ApprovalStore approvalStore;
+    private final ClientAdminService clientAdminService;
 
-    @Autowired
-    private TokenStore tokenStore;
+    public LoginController(ClientAdminService clientAdminService) {
+        this.clientAdminService = clientAdminService;
+    }
 
     @GetMapping("/")
-    public ModelAndView root(Map<String, Object> model, Principal principal) {
-
-
-        List<Approval> approvals = clientDetailsService.listClientDetails().stream()
-                .map(clientDetails -> approvalStore.getApprovals(principal.getName(), clientDetails.getClientId()))
-                .flatMap(Collection::stream)
-                .collect(Collectors.toList());
-
-
-        model.put("approvals", approvals);
-        model.put("clientDetails", clientDetailsService.listClientDetails());
-        return new ModelAndView("index", model);
-
+    public String root(Authentication authentication, Model model) {
+        model.addAttribute("approvals", clientAdminService.findConsents(authentication.getName()));
+        boolean oauthAdmin = authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_OAUTH_ADMIN".equals(authority.getAuthority()));
+        if (oauthAdmin) {
+            model.addAttribute("clients", clientAdminService.findAll());
+        }
+        return "index";
     }
 
     @GetMapping("/login")
@@ -66,20 +43,9 @@ public class LoginController {
     }
 
     @PostMapping("/approval/revoke")
-    public String revokeApproval(@ModelAttribute Approval approval) {
-
-        approvalStore.revokeApprovals(asList(approval));
-        tokenStore.findTokensByClientIdAndUserName(approval.getClientId(), approval.getUserId())
-                .forEach(tokenStore::removeAccessToken);
+    public String revokeApproval(@RequestParam("registeredClientId") String registeredClientId,
+                                 Authentication authentication) {
+        clientAdminService.revokeConsent(registeredClientId, authentication.getName());
         return "redirect:/";
-    }
-
-    @GetMapping("/logout")
-    public String logoutPage(HttpServletRequest request, HttpServletResponse response) {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth != null) {
-            new SecurityContextLogoutHandler().logout(request, response, auth);
-        }
-        return "redirect:/login?logout";
     }
 }

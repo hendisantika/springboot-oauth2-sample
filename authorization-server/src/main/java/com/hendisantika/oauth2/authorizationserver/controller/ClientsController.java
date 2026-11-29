@@ -1,20 +1,17 @@
 package com.hendisantika.oauth2.authorizationserver.controller;
 
-import com.hendisantika.oauth2.authorizationserver.config.AuthorityPropertyEditor;
-import com.hendisantika.oauth2.authorizationserver.config.SplitCollectionEditor;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.hendisantika.oauth2.authorizationserver.dto.ClientForm;
+import com.hendisantika.oauth2.authorizationserver.service.ClientAdminService;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.oauth2.provider.ClientDetails;
-import org.springframework.security.oauth2.provider.client.BaseClientDetails;
-import org.springframework.security.oauth2.provider.client.JdbcClientDetailsService;
+import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.web.bind.WebDataBinder;
-import org.springframework.web.bind.annotation.*;
-
-import java.util.Collection;
-import java.util.Set;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 /**
  * Created by IntelliJ IDEA.
@@ -26,56 +23,44 @@ import java.util.Set;
  * Time: 05:57
  */
 @Controller
-@RequestMapping("clients")
+@RequestMapping("/clients")
+@PreAuthorize("hasRole('OAUTH_ADMIN')")
 public class ClientsController {
-    @Autowired
-    private JdbcClientDetailsService clientsDetailsService;
 
-    @InitBinder
-    public void initBinder(WebDataBinder binder) {
+    private final ClientAdminService clientAdminService;
 
-        binder.registerCustomEditor(Collection.class, new SplitCollectionEditor(Set.class, ","));
-        binder.registerCustomEditor(GrantedAuthority.class, new AuthorityPropertyEditor());
-
+    public ClientsController(ClientAdminService clientAdminService) {
+        this.clientAdminService = clientAdminService;
     }
 
     @GetMapping("/form")
-    @PreAuthorize("hasRole('ROLE_OAUTH_ADMIN')")
     public String showEditForm(@RequestParam(value = "client", required = false) String clientId, Model model) {
-
-        ClientDetails clientDetails;
+        ClientForm form = new ClientForm();
         if (clientId != null) {
-            clientDetails = clientsDetailsService.loadClientByClientId(clientId);
-        } else {
-            clientDetails = new BaseClientDetails();
+            RegisteredClient client = clientAdminService.findByClientId(clientId);
+            if (client == null) {
+                return "redirect:/";
+            }
+            form = clientAdminService.toForm(client);
         }
-
-        model.addAttribute("clientDetails", clientDetails);
+        model.addAttribute("clientForm", form);
         return "form";
     }
 
     @PostMapping("/edit")
-    @PreAuthorize("hasRole('ROLE_OAUTH_ADMIN')")
-    public String editClient(
-            @ModelAttribute BaseClientDetails clientDetails,
-            @RequestParam(value = "newClient", required = false) String newClient) {
-        if (newClient == null) {
-
-            clientsDetailsService.updateClientDetails(clientDetails);
-        } else {
-            clientsDetailsService.addClientDetails(clientDetails);
-        }
-
-
-        if (!clientDetails.getClientSecret().isEmpty()) {
-            clientsDetailsService.updateClientSecret(clientDetails.getClientId(), clientDetails.getClientSecret());
+    public String editClient(@ModelAttribute("clientForm") ClientForm clientForm, Model model) {
+        try {
+            clientAdminService.save(clientForm);
+        } catch (IllegalArgumentException ex) {
+            model.addAttribute("errorMessage", ex.getMessage());
+            return "form";
         }
         return "redirect:/";
     }
 
-    @PostMapping(value = "{client.clientId}/delete")
-    public String deleteClient(@ModelAttribute BaseClientDetails ClientDetails, @PathVariable("client.clientId") String id) {
-        clientsDetailsService.removeClientDetails(clientsDetailsService.loadClientByClientId(id).toString());
+    @PostMapping("/{clientId}/delete")
+    public String deleteClient(@PathVariable("clientId") String clientId) {
+        clientAdminService.delete(clientId);
         return "redirect:/";
     }
 }

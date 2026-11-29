@@ -1,16 +1,16 @@
 package com.hendisantika.oauth2.authorizationserver.config;
 
+import com.hendisantika.oauth2.authorizationserver.repository.CredentialRepository;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.config.annotation.authentication.builders.AuthenticationManagerBuilder;
+import org.springframework.core.annotation.Order;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.annotation.web.builders.WebSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.config.annotation.web.configuration.WebSecurityConfigurerAdapter;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.SecurityFilterChain;
 
 /**
  * Created by IntelliJ IDEA.
@@ -21,10 +21,10 @@ import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
  * Date: 2019-04-19
  * Time: 06:52
  */
-@EnableWebSecurity
 @Configuration
-public class WebSecurityConfiguration extends WebSecurityConfigurerAdapter {
-
+@EnableWebSecurity
+@EnableMethodSecurity
+public class WebSecurityConfiguration {
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -32,41 +32,31 @@ public class WebSecurityConfiguration extends WebSecurityConfigurerAdapter {
     }
 
     @Bean
-    @Override
-    public UserDetailsService userDetailsServiceBean() throws Exception {
-        return new JdbcUserDetails();
+    public UserDetailsService userDetailsService(CredentialRepository credentialRepository) {
+        return new JdbcUserDetails(credentialRepository);
     }
 
-    @Override
-    public void configure(WebSecurity web) throws Exception {
-        web.ignoring().antMatchers("/webjars/**", "/resources/**");
-
-    }
-
-    @Override
-    protected void configure(HttpSecurity http) throws Exception {
+    /**
+     * Security for the login page and the administration dashboard.
+     * The OAuth2 protocol endpoints are handled by {@link AuthorizationServerConfiguration}.
+     */
+    @Bean
+    @Order(2)
+    public SecurityFilterChain defaultSecurityFilterChain(HttpSecurity http) throws Exception {
         http
-                .authorizeRequests()
-                .antMatchers("/login", "/logout.do").permitAll()
-                .antMatchers("/**").authenticated()
-                .and()
-                .formLogin()
-                .loginProcessingUrl("/login.do")
-                .usernameParameter("username")
-                .passwordParameter("password")
-                .loginPage("/login")
-                .and()
-                .logout()
-                .logoutRequestMatcher(new AntPathRequestMatcher("/logout.do"))
-                .and()
-                .userDetailsService(userDetailsServiceBean());
+                .authorizeHttpRequests(authorize -> authorize
+                        .requestMatchers("/webjars/**", "/css/**", "/login", "/error").permitAll()
+                        .anyRequest().authenticated())
+                .formLogin(form -> form
+                        .loginPage("/login")
+                        .loginProcessingUrl("/login.do")
+                        .usernameParameter("username")
+                        .passwordParameter("password")
+                        .permitAll())
+                .logout(logout -> logout
+                        .logoutUrl("/logout")
+                        .logoutSuccessUrl("/login?logout")
+                        .permitAll());
+        return http.build();
     }
-
-    @Override
-    protected void configure(AuthenticationManagerBuilder auth) throws Exception {
-        auth.userDetailsService(userDetailsServiceBean())
-                .passwordEncoder(passwordEncoder());
-    }
-
-
 }

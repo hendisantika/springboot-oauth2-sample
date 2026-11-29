@@ -1,99 +1,91 @@
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml"
-      xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity4"
-      xmlns:th="http://www.thymeleaf.org">
-<head lang="en">
-    <meta content="text/html; charset=UTF-8" http-equiv="Content-Type"/>
+<html lang="en" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <meta content="width=device-width, initial-scale=1" name="viewport"/>
     <title>OAuth Server Index</title>
-    <link href="webjars/bootstrap/3.3.2/css/bootstrap.min.css" rel="stylesheet"/>
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}"/>
+    <link rel="stylesheet" th:href="@{/css/style.css}"/>
 </head>
 <body>
-<div class="container">
-    <h1 class="page-header">OAuth Server Administration Dashboard </h1>
-    <div class="row">
-        <div class="col-md-12">
-            <span sec:authorize="isAuthenticated()" style="display: inline-block;">
-                    <a th:href="@{/logout}">Sign Out</a>
-                </span>
-        </div>
+<nav class="navbar navbar-dark bg-dark mb-4">
+    <div class="container">
+        <span class="navbar-brand">OAuth Server Administration Dashboard</span>
+        <form class="d-flex align-items-center gap-3" method="post" sec:authorize="isAuthenticated()"
+              th:action="@{/logout}">
+            <span class="text-light">Signed in as <strong sec:authentication="name">user</strong></span>
+            <button class="btn btn-outline-light btn-sm" type="submit">Sign Out</button>
+        </form>
     </div>
+</nav>
+<main class="container">
+    <section class="mb-5">
+        <h2 class="h4">Approvals</h2>
+        <p class="text-muted">If you revoke the approval of a client, all tokens issued to that client for you are
+            removed as well.</p>
+        <table class="table table-bordered align-middle">
+            <thead class="table-light">
+            <tr>
+                <th>Client</th>
+                <th>Scopes</th>
+                <th class="text-end">Actions</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:if="${#lists.isEmpty(approvals)}">
+                <td class="text-muted" colspan="3">No approvals yet.</td>
+            </tr>
+            <tr th:each="app : ${approvals}">
+                <td th:text="${app.clientId}"></td>
+                <td th:text="${app.scopes}"></td>
+                <td class="text-end">
+                    <form method="post" th:action="@{/approval/revoke}">
+                        <input name="registeredClientId" th:value="${app.registeredClientId}" type="hidden"/>
+                        <button class="btn btn-outline-danger btn-sm" type="submit">Revoke</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
 
-    <div class="row">
-        <div class="col-md-6 col-md-offset-3">
-            <h2>Approvals</h2>
-
-            <p>
-                If you revoke the approval for one scope of a client all tokens for that client will be removed as well.
-            </p>
-            <table class="table table-bordered">
-                <tr>
-                    <th>Client</th>
-                    <th>Scope</th>
-                    <th>Expires at</th>
-                    <th>Actions</th>
-                </tr>
-                <tr th:each="app : ${approvals}">
-                    <td th:value="${app.clientId}"></td>
-                    <td th:value="${app.scope}"></td>
-                    <td th:value="${app.expiresAt}"></td>
-                    <td th:value="${app.scope}"></td>
-                    <td>
-                        <form action="/approval/revoke" method="POST">
-                            <input th:name="${_csrf.parameterName}" th:value="${_csrf.token}" type="hidden"/>
-                            <input name="userId" th:value="${app.userId}" type="hidden"/>
-                            <input name="clientId" th:value="${app.clientId}" type="hidden"/>
-                            <input name="scope" th:value="${app.scope}" type="hidden"/>
-                            <input name="expiresAt" th:value="${#dates.format(app.expiresAt, 'yyyy-MM-dd HH:mm:ss')}"
-                                   type="hidden"/>
-                            <input name="status" th:value="${app.status}" type="hidden"/>
-                            <input name="lastUpdatedAt"
-                                   th:value="${#dates.format(app.lastUpdatedAt, 'yyyy-MM-dd HH:mm:ss')}" type="hidden"/>
-                            <button class="btn btn-default btn-xs" type="submit">
-                                <span class="glyphicon glyphicon-trash"></span>
-                            </button>
-                        </form>
-                    </td>
-                </tr>
-            </table>
+    <section sec:authorize="hasRole('OAUTH_ADMIN')">
+        <div class="d-flex justify-content-between align-items-center">
+            <h2 class="h4">Clients</h2>
+            <a class="btn btn-primary btn-sm" th:href="@{/clients/form}">Add client</a>
         </div>
-    </div>
-    <div class="row">
-        <div class="col-md-10 col-md-offset-1" sec:authorize="hasRole('ROLE_OAUTH_ADMIN')">
-            <h2>Clients</h2>
-            <table class="table table-bordered">
-                <tr>
-                    <th>Client ID</th>
-                    <th>Resource IDs</th>
-                    <th>Scopes</th>
-                    <th>Grant Types</th>
-                    <th>Roles</th>
-                    <th>Actions</th>
-                </tr>
-                <tr th:each="client : ${clientDetails}">
-                    <td th:text="${client.clientId}"></td>
-                    <td th:text="${client.resourceIds}"></td>
-                    <td th:text="${client.scope}"></td>
-                    <td th:text="${client.authorizedGrantTypes}"></td>
-                    <td th:text="${client.authorities}"></td>
-                    <td>
-                        <a class="btn btn-default btn-xs" th:href="@{/clients/form?client=__${client.clientId}__}">
-                            <span class="glyphicon glyphicon-edit"></span>
-                        </a>
-                        <a class="btn btn-default btn-xs" th:href="@{/clients/__${client.clientId}__/delete}">
-                            <span class="glyphicon glyphicon-trash"></span>
-                        </a>
-                    </td>
-                </tr>
-                <tr>
-                    <td colspan="6">
-                        <a class="btn btn-default btn-xs pull-right" href="/clients/form">
-                            <span class="glyphicon glyphicon-plus"></span>
-                        </a>
-                    </td>
-                </tr>
-            </table>
-        </div>
-    </div>
-</div>
+        <table class="table table-bordered align-middle mt-2">
+            <thead class="table-light">
+            <tr>
+                <th>Client ID</th>
+                <th>Resource IDs</th>
+                <th>Scopes</th>
+                <th>Grant Types</th>
+                <th>Roles</th>
+                <th class="text-end">Actions</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="client : ${clients}">
+                <td th:text="${client.clientId}"></td>
+                <td th:text="${client.clientSettings.getSetting('settings.client.custom.resource-ids')}"></td>
+                <td th:text="${#strings.setJoin(client.scopes, ', ')}"></td>
+                <td>
+                    <span class="badge text-bg-secondary me-1" th:each="grant : ${client.authorizationGrantTypes}"
+                          th:text="${grant.value}"></span>
+                </td>
+                <td th:text="${client.clientSettings.getSetting('settings.client.custom.authorities')}"></td>
+                <td class="text-end text-nowrap">
+                    <a class="btn btn-outline-secondary btn-sm"
+                       th:href="@{/clients/form(client=${client.clientId})}">Edit</a>
+                    <form class="d-inline" method="post" th:action="@{/clients/{id}/delete(id=${client.clientId})}">
+                        <button class="btn btn-outline-danger btn-sm" type="submit">Delete</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</main>
 </body>
 </html>

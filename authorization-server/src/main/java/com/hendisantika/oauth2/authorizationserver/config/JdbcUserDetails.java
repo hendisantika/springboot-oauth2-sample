@@ -2,11 +2,14 @@ package com.hendisantika.oauth2.authorizationserver.config;
 
 import com.hendisantika.oauth2.authorizationserver.domain.Credentials;
 import com.hendisantika.oauth2.authorizationserver.repository.CredentialRepository;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
 
 /**
  * Created by IntelliJ IDEA.
@@ -19,23 +22,23 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
  */
 public class JdbcUserDetails implements UserDetailsService {
 
-    @Autowired
-    private CredentialRepository credentialRepository;
+    private final CredentialRepository credentialRepository;
+
+    public JdbcUserDetails(CredentialRepository credentialRepository) {
+        this.credentialRepository = credentialRepository;
+    }
 
     @Override
+    @Transactional(readOnly = true)
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
         Credentials credentials = credentialRepository.findByName(username);
-
-
         if (credentials == null) {
-
-            throw new UsernameNotFoundException("User" + username + "can not be found");
+            throw new UsernameNotFoundException("User " + username + " can not be found");
         }
-
-        User user = new User(credentials.getName(), credentials.getPassword(), credentials.isEnabled(), true, true, true, credentials.getAuthorities());
-
-        return user;
-
-
+        List<SimpleGrantedAuthority> authorities = credentials.getAuthorities().stream()
+                .map(authority -> new SimpleGrantedAuthority(authority.getAuthority()))
+                .toList();
+        return new User(credentials.getName(), credentials.getPassword(), credentials.isEnabled(),
+                true, true, true, authorities);
     }
 }
