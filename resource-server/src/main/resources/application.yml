@@ -1,21 +1,30 @@
 spring:
+  application:
+    name: resource-server
   datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/oauth2?createDatabaseIfNotExist=true&preserveInstants=true&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:root}
     hikari:
-      connection-test-query: SELECT 1 FROM DUAL
       minimum-idle: 1
       maximum-pool-size: 5
-    driver-class-name: com.mysql.jdbc.Driver
-    jdbc-url: jdbc:mysql://localhost:3306/oauth2?createDatabaseIfNotExist=true&useUnicode=true&useJDBCCompliantTimezoneShift=true&useLegacyDatetimeCode=false&serverTimezone=Asia/Jakarta&useSSL=false
-    username: root
-    password: root
-    initialization-mode: always
+  sql:
+    init:
+      mode: always
   jpa:
+    open-in-view: false
     hibernate:
       ddl-auto: none
-    show-sql: true
-    properties:
-      hibernate:
-        sql_format: true
+    show-sql: false
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Public keys of the authorization server used to verify the JWT signature
+          jwk-set-uri: ${AUTH_SERVER_URL:http://localhost:8081}/oauth2/jwks
+          # Only accept tokens issued for this resource (former "resource id")
+          audiences: product_api
+
 # --- server
 server:
   port: 8083

@@ -33,20 +33,20 @@ public class ProductController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasRole('ROLE_PRODUCT_ADMIN')")
+    @PreAuthorize("hasRole('PRODUCT_ADMIN')")
     public Product getProduct(@PathVariable("id") Long id) {
         return productRepository.findById(id)
                 .orElse(null);
     }
 
     @GetMapping("/search/")
-    @PreAuthorize("hasRole('ROLE_PRODUCT_ADMIN')")
+    @PreAuthorize("hasRole('PRODUCT_ADMIN')")
     public Product findByName(@RequestParam("name") String name) {
         return productRepository.findByNameLike("%" + name + "%");
     }
 
     @GetMapping("/products")
-    @PreAuthorize("hasRole('ROLE_PRODUCT_ADMIN')")
+    @PreAuthorize("hasRole('PRODUCT_ADMIN')")
     public List<Product> findAll() {
         return productRepository.findAll();
     }
