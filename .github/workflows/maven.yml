@@ -17,6 +17,14 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # Retry transient Maven Central failures (e.g. 429 Too Many Requests / 503)
+  MAVEN_ARGS: >-
+    -B -ntp
+    -Daether.connector.http.retryHandler.count=5
+    -Daether.connector.http.retryHandler.interval=10000
+    -Daether.connector.http.retryHandler.serviceUnavailable=429,503
+
 jobs:
   build:
     name: Build ${{ matrix.module }}
@@ -39,7 +47,7 @@ jobs:
           cache-dependency-path: ${{ matrix.module }}/pom.xml
 
       - name: Build and test ${{ matrix.module }}
-        run: mvn -B -ntp verify --file ${{ matrix.module }}/pom.xml
+        run: mvn verify --file ${{ matrix.module }}/pom.xml
 
       - name: Upload test reports
         if: always()
